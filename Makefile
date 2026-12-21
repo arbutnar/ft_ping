@@ -1,6 +1,6 @@
 NAME = ft_ping
 CC = gcc
-FLAGS = -Wall -Wextra -Werror -Wconversion -g -std=gnu17
+FLAGS = -Wall -Wextra -Werror -Wconversion -g -std=gnu2x
 
 SOURCES_DIR = src
 OBJECTS_DIR = build

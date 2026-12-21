@@ -2,4 +2,5 @@ build/
 ft_ping
 
 .vscode/
+.vagrant/
 CLAUDE.md
