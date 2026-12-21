@@ -5,23 +5,6 @@ void print_ping_header(char* host, t_ping ping) {
          ping.flags.payload_size);
 }
 
-uint16_t build_checksum(void* packet, size_t packet_len) {
-  uint8_t* buf = packet;
-  uint32_t sum = 0;
-  uint16_t word;
-
-  for (; packet_len > 1; packet_len -= 2, buf += 2) {
-    memcpy(&word, buf, sizeof(word));
-    sum += word;
-  }
-  if (packet_len == 1)
-    sum += *buf;
-
-  sum = (sum >> 16) + (sum & 0xffff);
-  sum += (sum >> 16);
-  return (uint16_t)~sum;
-}
-
 void build_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
   icmpkt->header.code = 0;  // boh perchè?
   icmpkt->header.type = ICMP_ECHO;
@@ -29,12 +12,10 @@ void build_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
   icmpkt->header.un.echo.sequence = htons((uint16_t)ping->request_count);
 
   size_t i = 0;
-  struct timeval send_time;
-
-  gettimeofday(&send_time, NULL);
+  gettimeofday(&icmpkt->send_time, NULL);
   if (ping->flags.payload_size >= sizeof(struct timeval)) {
     i = sizeof(struct timeval);
-    memcpy(icmpkt->payload, &send_time, sizeof(struct timeval));
+    memcpy(icmpkt->payload, &icmpkt->send_time, sizeof(struct timeval));
   }
   for (; i < ping->flags.payload_size; i++)
     icmpkt->payload[i] = (char)i;
