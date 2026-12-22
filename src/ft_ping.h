@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <netdb.h>
 #include <netinet/ip_icmp.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -50,8 +51,11 @@ typedef struct {
   char dest_ip[INET_ADDRSTRLEN];
   unsigned long request_count;
   unsigned long reply_count;
+  double rtts[5];
   t_flags flags;
 } t_ping;
+
+enum Rtt_stats { CURR, MIN, MAX, SUM, SUM_SQ };
 
 // parse.c
 void parse_args(int argc, char* argv[], t_ping* ping);

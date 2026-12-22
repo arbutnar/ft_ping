@@ -25,20 +25,36 @@ int read_echo_reply(char* buf,
   return 0;
 }
 
-void print_echo_reply(struct iphdr* iphdr, t_icmpkt* icmpkt) {
-  char address[INET_ADDRSTRLEN];
+void update_rtt_stats(t_ping* ping, t_icmpkt* icmpkt) {
   struct timeval now;
+  double rtt;
+
+  if (icmpkt->payload_len < sizeof(struct timeval))
+    return;
+  gettimeofday(&now, NULL);
+  rtt = timeval_to_ms(now) - timeval_to_ms(icmpkt->send_time);
+  ping->rtts[CURR] = rtt;
+  if (rtt > ping->rtts[MAX])
+    ping->rtts[MAX] = rtt;
+  if (rtt < ping->rtts[MIN] || ping->rtts[MIN] == 0)
+    ping->rtts[MIN] = rtt;
+  ping->rtts[SUM] += rtt;
+  ping->rtts[SUM_SQ] += rtt * rtt;
+}
+
+void print_echo_reply(const t_ping* ping,
+                      struct iphdr* iphdr,
+                      t_icmpkt* icmpkt) {
+  char address[INET_ADDRSTRLEN];
 
   inet_ntop(AF_INET, &iphdr->saddr, address, sizeof(address));
   printf("%lu bytes from %s: icmp_seq=%d ttl=%d", icmpkt->packet_len, address,
          ntohs(icmpkt->header.un.echo.sequence), iphdr->ttl);
-  if (icmpkt->payload_len < sizeof(struct timeval)) {
+  if (ping->rtts[CURR] == 0) {
     printf("\n");
     return;
   }
-  gettimeofday(&now, NULL);
-  printf(" time=%.3f ms\n",
-         timeval_to_ms(now) - timeval_to_ms(icmpkt->send_time));
+  printf(" time=%.3f ms\n", ping->rtts[CURR]);
 }
 
 int receive_echo_reply(t_ping* ping) {
@@ -56,6 +72,7 @@ int receive_echo_reply(t_ping* ping) {
       icmpkt.header.un.echo.id != htons((uint16_t)getpid()))
     return 0;
   ping->reply_count++;
-  print_echo_reply(&iphdr, &icmpkt);
+  update_rtt_stats(ping, &icmpkt);
+  print_echo_reply(ping, &iphdr, &icmpkt);
   return 0;
 }

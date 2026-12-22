@@ -1,5 +1,20 @@
 #include "ft_ping.h"
 
+static volatile sig_atomic_t g_sigint = 0;
+
+static void handle_sigint(int sig) {
+  (void)sig;
+  g_sigint = 1;
+}
+
+static void set_siganction() {
+  struct sigaction sa = {0};
+  sa.sa_handler = handle_sigint;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = 0;
+  sigaction(SIGINT, &sa, NULL);
+}
+
 void resolve_target(char* host, t_ping* ping) {
   struct addrinfo hints = {0};
   struct addrinfo* res;
@@ -34,13 +49,19 @@ struct timeval calculate_send_interval(t_flags* flags, t_icmpkt* icmpkt) {
 }
 
 void print_statistics(char* target, t_ping* ping) {
-  unsigned short packet_loss;
+  unsigned long packet_loss;
 
-  printf("--- %s ping statistics ---\n", target);
-  printf("%d packets transmitted, %d packets received, %d%% packet loss\n",
-         ping->request_count, ping->reply_count);
   packet_loss =
       (ping->request_count - ping->reply_count) * 100 / ping->request_count;
+  printf("--- %s ping statistics ---\n", target);
+  printf("%ld packets transmitted, %ld packets received, %ld%% packet loss\n",
+         ping->request_count, ping->reply_count, packet_loss);
+  if (ping->rtts[CURR] == 0)
+    return;
+  double avg = ping->rtts[SUM] / (double)ping->reply_count;
+  double stddev = ping->rtts[SUM_SQ] / (double)ping->reply_count - avg * avg;
+  printf("round-trip min/avg/max/stddev = %.3f/%.3f/%.3f/%.3f ms\n",
+         ping->rtts[MIN], avg, ping->rtts[MAX], stddev);
 }
 
 int main(int argc, char** argv) {
@@ -50,6 +71,7 @@ int main(int argc, char** argv) {
   t_icmpkt request_icmpkt = {0};
   struct timeval send_interval;
 
+  set_siganction();
   parse_args(argc, argv, &ping);
   ping.sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
   if (ping.sockfd == -1) {
@@ -65,7 +87,7 @@ int main(int argc, char** argv) {
     resolve_target(target, &ping);
     print_ping_header(target, ping);
     send_echo_request(&ping, &request_icmpkt);
-    while (1) {
+    while (ping.reply_count != ping.flags.count) {
       int readyfds;
       fd_set readfds;
 
