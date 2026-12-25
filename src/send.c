@@ -5,7 +5,7 @@ void print_ping_header(char* host, t_ping ping) {
          ping.flags.payload_size);
 }
 
-void build_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
+void build_icmp_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
   icmpkt->header.code = 0;  // boh perchè?
   icmpkt->header.type = ICMP_ECHO;
   icmpkt->header.un.echo.id = htons((uint16_t)getpid());
@@ -25,8 +25,10 @@ void build_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
   icmpkt->header.checksum = build_checksum(icmpkt, icmpkt->packet_len);
 }
 
-void send_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
-  build_echo_request(ping, icmpkt);
+void send_icmp_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
+  if (ping->request_count_reached)
+    return;
+  build_icmp_echo_request(ping, icmpkt);
 
   if (sendto(ping->sockfd, icmpkt, icmpkt->packet_len, 0,
              (struct sockaddr*)&ping->dest_addr, sizeof(ping->dest_addr)) < 0) {
@@ -34,4 +36,6 @@ void send_echo_request(t_ping* ping, t_icmpkt* icmpkt) {
     exit(EXIT_FAILURE);
   }
   ping->request_count++;
+  if (ping->request_count == ping->flags.count)
+    ping->request_count_reached = true;
 }

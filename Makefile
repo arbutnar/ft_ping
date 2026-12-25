@@ -12,7 +12,7 @@ OBJECTS = $(addprefix $(OBJECTS_DIR)/, $(notdir $(SOURCES:.c=.o)))
 all: $(NAME)
 
 $(NAME): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $@
+	$(CC) $(OBJECTS) -o $@ -lm
 
 $(OBJECTS_DIR)/%.o: $(SOURCES_DIR)/%.c $(HEADERS) | $(OBJECTS_DIR)
 	$(CC) $(FLAGS) -c $< -o $@

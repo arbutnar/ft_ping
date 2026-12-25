@@ -1,19 +1,16 @@
 #include "ft_ping.h"
 
-int read_echo_reply(char* buf,
-                    size_t buf_len,
-                    struct iphdr* iphdr,
-                    t_icmpkt* icmpkt) {
+int read_icmp_packet(char* buf,
+                     size_t buf_len,
+                     struct iphdr* iphdr,
+                     t_icmpkt* icmpkt) {
   if (buf_len < sizeof(struct iphdr))
     return -1;
 
-  size_t iphdr_len;
-
   memcpy(iphdr, buf, sizeof(struct iphdr));
-  iphdr_len = iphdr->ihl * 4;
+  size_t iphdr_len = iphdr->ihl * 4;
   if (buf_len < iphdr_len + sizeof(struct icmphdr))
     return -1;
-
   memcpy(&icmpkt->header, buf + iphdr_len, sizeof(icmpkt->header));
   icmpkt->payload_len = buf_len - iphdr_len - sizeof(struct icmphdr);
   if (icmpkt->payload_len > PING_MAX_PAYLOAD_SIZE)
@@ -25,14 +22,27 @@ int read_echo_reply(char* buf,
   return 0;
 }
 
+int check_icmp_packet(t_ping* ping, t_icmpkt* icmpkt) {
+  if (icmpkt->header.type == ICMP_ECHO)
+    return -1;
+  if (icmpkt->header.type == ICMP_ECHOREPLY) {
+    if (icmpkt->header.un.echo.id != htons((uint16_t)getpid()))
+      return -1;
+    if (build_checksum(&icmpkt, icmpkt->packet_len) != 0)
+      printf("checksum mismatch from %s\n", ping->dest_ip);
+    return 0;
+  }
+  // error packet
+  return -1;
+}
+
 void update_rtt_stats(t_ping* ping, t_icmpkt* icmpkt) {
   struct timeval now;
-  double rtt;
 
   if (icmpkt->payload_len < sizeof(struct timeval))
     return;
   gettimeofday(&now, NULL);
-  rtt = timeval_to_ms(now) - timeval_to_ms(icmpkt->send_time);
+  double rtt = timeval_to_ms(now) - timeval_to_ms(icmpkt->send_time);
   ping->rtts[CURR] = rtt;
   if (rtt > ping->rtts[MAX])
     ping->rtts[MAX] = rtt;
@@ -57,20 +67,17 @@ void print_echo_reply(const t_ping* ping,
   printf(" time=%.3f ms\n", ping->rtts[CURR]);
 }
 
-int receive_echo_reply(t_ping* ping) {
-  ssize_t n_bytes;
+int receive_icmp_packet(t_ping* ping) {
   char buf[MAX_IPHDR_SIZE + sizeof(struct icmphdr) + PING_MAX_PAYLOAD_SIZE];
   struct iphdr iphdr = {0};
   t_icmpkt icmpkt = {0};
 
-  n_bytes = recv(ping->sockfd, buf, sizeof(buf), 0);
+  ssize_t n_bytes = recv(ping->sockfd, buf, sizeof(buf), 0);
   if (n_bytes == -1)
     return -1;
-  if (read_echo_reply(buf, (size_t)n_bytes, &iphdr, &icmpkt) == -1)
+  if (read_icmp_packet(buf, (size_t)n_bytes, &iphdr, &icmpkt) == -1)
     return -1;
-  if (icmpkt.header.type != ICMP_ECHOREPLY ||
-      icmpkt.header.un.echo.id != htons((uint16_t)getpid()))
-    return 0;
+  check_icmp_packet(ping, &icmpkt);
   ping->reply_count++;
   update_rtt_stats(ping, &icmpkt);
   print_echo_reply(ping, &iphdr, &icmpkt);
