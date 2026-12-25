@@ -1,8 +1,7 @@
 Whats the difference between inetutils and iputils
 
 Modifiche Makefile basate su nuove conoscenze:
-- l'header non deve essere passato come dipendenza in fase di linking perchè, se si ha già nella fase di compilazione,
-le modifiche verranno direttamente embeddate dentro i .o. 
+- l'header non deve essere passato come dipendenza in fase di linking perchè, se si ha già nella fase di compilazione, le modifiche verranno direttamente embeddate dentro i .o. 
 - usare la '|' dice di controllare solo il contenuto e non il timestamp della dipendenza. È importante principalmente per
 le cartelle come quella dei file .o perchè, dato che ogni volta che vi entra un file il timestamp della cartella viene modificato,
 questo "cambiamento" triggera nuovamente la fase compilazione.
@@ -29,13 +28,11 @@ La funzione socket crea un socket di trasmissione e ascolto:
 
 AF_INET -> definisce che il layer network deve corrispondere al protocollo di tipo ipv4.
 SOCK_RAW -> definisce che il pacchetto non contiene il transport layer header.
-            La flag necessita di privilegi sudo perchè, non essendoci il tcp (servizio che gestisce il messaggio),
-            il kernel trasmette il contenuto del pacchetto a tutti i socket aperti per ricevere massaggi raw.
+            La flag necessita di privilegi sudo perchè, non essendoci il tcp (servizio che gestisce il messaggio), è il kernel che trasmette il contenuto del pacchetto a tutti i socket aperti per ricevere massaggi raw.
             Dopo aver aperto il socket si possono droppare i provilegi con setuid.
             L`eseguibile del ping stesso viene posseduto da root:root e tra le mode, la x del gruppo user viene
-            sostituita dalla s per permettere al processo di avere il root userid sempre associato indipendentepente
-            dall`utente che lo lancia.
-IPPROTO_ICMP -> definisce che il pacchetto è di tipo icmp. Con l`header icmp che segue subito l`header ip.
+            sostituita dalla s per permettere al processo di avere il root userid sempre associato indipendentepente dall`utente che lo lancia.
+IPPROTO_ICMP -> definisce che il pacchetto è di tipo icmp. Con l'header icmp che segue subito l'header ip.
 
 [inserire immagine del pacchetto]
 
@@ -68,3 +65,10 @@ Note:
 il ping di inwtutils usa la libreria argp invece di getopt
 getopt (POSIX, available on every Unix)
 - argp (GNU only: built into glibc, and other systems use - gnulib's copy, like your inetutils build)
+
+---
+
+- [x] controllo della checksum = checksum mismatch from 127.0.0.1
+- [] ttl flag = setsockopt con  IP_TTL flag / Time to live exceeded
+- [] verbose output con modifiche di rete
+- [] controllare il guid, che se l'utente che lancia lo scipt è sudo, allora il MIN_SEND_INTERVAL è 0
